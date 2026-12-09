@@ -1,13 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { KindChip } from '../components/ui';
-import { cardNumber, DECKS, eligibleTracks, fmt, KIND_LABEL, sumEstimates, trackStats, TRACK_LABEL, tracksFor } from '../lib/domain';
+import { cardNumber, DECKS, eligibleTracks, fmt, KIND_LABEL, roundAwards, sumEstimates, trackStats, TRACK_LABEL, tracksFor } from '../lib/domain';
 import type { Estimates, Ticket, TicketKind, Track } from '../lib/types';
 import { cleanTitle } from '../lib/domain';
 import { useTeam } from '../state/TeamContext';
 import type { RoomApi } from './useRoom';
 
 // ------------------------------------------------------------------ ticket header
-export function TicketHeader({ ticket, roundNo }: { ticket: Ticket; roundNo?: number }) {
+export function editTicketLink(ticket: Ticket, api: RoomApi) {
+  const url = window.prompt('Link to the story (leave empty to remove)', ticket.url ?? 'https://');
+  if (url === null) return;
+  const v = url.trim();
+  if (v && !/^https?:\/\/\S+\.\S+/.test(v)) return window.alert('That doesn’t look like a link. It should start with https://');
+  void api.actions.updateTicket(ticket.id, { url: v && v !== 'https://' ? v : null });
+}
+
+export function TicketHeader({ ticket, roundNo, api }: { ticket: Ticket; roundNo?: number; api: RoomApi }) {
+  const { isFacilitator } = useTeam();
   return (
     <div className="ticket-header">
       <KindChip kind={ticket.kind} />
@@ -21,6 +30,17 @@ export function TicketHeader({ ticket, roundNo }: { ticket: Ticket; roundNo?: nu
         )}
       </h2>
       {roundNo && roundNo > 1 && <span className="round-no">Round {roundNo}</span>}
+      {ticket.url ? (
+        <a className="btn btn-quiet btn-small open-story" href={ticket.url} target="_blank" rel="noreferrer" title={ticket.url}>
+          Open story ↗
+        </a>
+      ) : (
+        isFacilitator && (
+          <button className="btn btn-link btn-small" onClick={() => editTicketLink(ticket, api)}>
+            + Add link
+          </button>
+        )
+      )}
     </div>
   );
 }
@@ -255,11 +275,16 @@ export function Results({ api }: { api: RoomApi }) {
                         <span className="dist-bar">
                           <span style={{ width: `${(d.count / maxCount) * 100}%` }} />
                         </span>
+                        <span className="dist-count">×{d.count}</span>
                         <span className="dist-who">
                           {s.votes
                             .filter((v) => v.value === d.value)
-                            .map((v) => memberById(v.member_id)?.avatar ?? '•')
-                            .join(' ')}
+                            .map((v) => (
+                              <span key={v.member_id} className="who-chip">
+                                <span aria-hidden="true">{memberById(v.member_id)?.avatar ?? '•'}</span>
+                                {memberById(v.member_id)?.display_name ?? 'someone'}
+                              </span>
+                            ))}
                         </span>
                       </li>
                     ))}
@@ -293,6 +318,7 @@ export function Results({ api }: { api: RoomApi }) {
           );
         })}
       </div>
+      <Awards stats={stats} />
       {isFacilitator && (
         <div className="controls">
           <button className="btn btn-primary" onClick={() => void actions.saveEstimate(currentTicket.id, clean(final), true)}>
@@ -306,6 +332,28 @@ export function Results({ api }: { api: RoomApi }) {
       )}
       {!isFacilitator && currentTicket.status === 'estimated' && <FinalEstimate ticket={currentTicket} />}
     </div>
+  );
+}
+
+function Awards({ stats }: { stats: ReturnType<typeof trackStats>[] }) {
+  const { memberById, me } = useTeam();
+  const awards = useMemo(() => roundAwards(stats), [stats]);
+  if (!awards.length) return null;
+  const names = (ids: string[]) => ids.map((id) => (id === me.id ? 'you' : memberById(id)?.display_name ?? 'someone')).join(', ');
+  return (
+    <ul className="awards" aria-label="Round awards">
+      {awards.map((a, i) => (
+        <li key={`${a.title}-${i}`} style={{ animationDelay: `${0.25 + i * 0.12}s` }}>
+          <span className="award-emoji" aria-hidden="true">
+            {a.emoji}
+          </span>
+          <span>
+            <strong>{a.title}</strong> {names(a.memberIds)}
+            <small>{a.why}</small>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

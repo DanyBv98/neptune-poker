@@ -3,6 +3,7 @@ import { KindChip } from '../components/ui';
 import { cleanTitle, parseTicketLine, sumEstimates } from '../lib/domain';
 import type { Ticket, TicketKind } from '../lib/types';
 import { useTeam } from '../state/TeamContext';
+import { editTicketLink } from './Panels';
 import type { RoomApi } from './useRoom';
 
 const KIND_CYCLE: TicketKind[] = ['FE', 'BE', 'FS', 'QA', 'UNSET'];
@@ -40,7 +41,7 @@ export function TicketQueue({ api, closed }: { api: RoomApi; closed: boolean }) 
             rows={2}
             autoComplete="off"
             value={text}
-            placeholder="One ticket per line, e.g. [FE] Checkout button states"
+            placeholder={'One ticket per line, with its link if you have one, e.g.\n[FE] Checkout button states https://jira…/NEP-42'}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -55,6 +56,7 @@ export function TicketQueue({ api, closed }: { api: RoomApi; closed: boolean }) 
               {preview.slice(0, 6).map((p, i) => (
                 <li key={i}>
                   <KindChip kind={p!.kind} small /> {cleanTitle(p!.title)}
+                  {p!.url && <small title={p!.url}> 🔗</small>}
                   {!p!.qaNeeded && <small> no QA</small>}
                 </li>
               ))}
@@ -62,7 +64,7 @@ export function TicketQueue({ api, closed }: { api: RoomApi; closed: boolean }) 
             </ul>
           )}
           <div className="add-actions">
-            <span className="hint">Enter adds. Paste several lines to add several.</span>
+            <span className="hint">Enter adds. Paste a list of stories (links and markdown links work) to add them all before the meeting.</span>
             <button className="btn btn-primary btn-small" onClick={add} disabled={busy || !preview.length}>
               Add {preview.length > 1 ? preview.length : ''}
             </button>
@@ -107,7 +109,7 @@ function TicketItem({ t, current, canEdit, api, first, last }: { t: Ticket; curr
         </small>
       </button>
       {t.url && (
-        <a className="icon-btn" href={t.url} target="_blank" rel="noreferrer" aria-label="Open ticket">
+        <a className="icon-btn" href={t.url} target="_blank" rel="noreferrer" aria-label="Open story" title={t.url}>
           ↗
         </a>
       )}
@@ -121,6 +123,14 @@ function TicketItem({ t, current, canEdit, api, first, last }: { t: Ticket; curr
               {!first && <button onClick={() => void actions.moveTicket(t.id, -1)}>Move up</button>}
               {!last && <button onClick={() => void actions.moveTicket(t.id, 1)}>Move down</button>}
               <button onClick={() => void actions.updateTicket(t.id, { qa_needed: !t.qa_needed })}>{t.qa_needed ? 'Mark as no QA needed' : 'Mark as QA needed'}</button>
+              <button
+                onClick={() => {
+                  setMenu(false);
+                  editTicketLink(t, api);
+                }}
+              >
+                {t.url ? 'Edit link' : 'Add link'}
+              </button>
               <button
                 onClick={() => {
                   const title = window.prompt('Ticket name', t.title);
