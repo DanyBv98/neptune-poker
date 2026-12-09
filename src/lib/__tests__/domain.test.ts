@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanTitle, deriveKind, eligibleTracks, parseTicketLine, suggestCard, sumEstimates, trackStats, tracksFor } from '../domain';
+import { cleanTitle, deriveKind, roundAwards, eligibleTracks, parseTicketLine, suggestCard, sumEstimates, trackStats, tracksFor } from '../domain';
 import type { Vote } from '../types';
 
 describe('deriveKind', () => {
@@ -26,6 +26,15 @@ describe('deriveKind', () => {
     expect(parseTicketLine('- [BE] Refund endpoint https://jira.example.com/browse/NEP-142')).toEqual({
       title: '[BE] Refund endpoint', url: 'https://jira.example.com/browse/NEP-142', kind: 'BE', qaNeeded: true,
     });
+  });
+  it('reads markdown links and link-first lines', () => {
+    expect(parseTicketLine('* [[FE] Checkout states](https://jira.example.com/browse/NEP-7)')).toMatchObject({
+      title: '[FE] Checkout states', url: 'https://jira.example.com/browse/NEP-7', kind: 'FE',
+    });
+    expect(parseTicketLine('https://jira.example.com/browse/NEP-8 - [BE] Refunds')).toMatchObject({
+      title: '[BE] Refunds', url: 'https://jira.example.com/browse/NEP-8',
+    });
+    expect(parseTicketLine('See (https://x.io/NEP-9).')?.url).toBe('https://x.io/NEP-9');
   });
 });
 
@@ -70,5 +79,18 @@ describe('stats', () => {
   });
   it('sums', () => {
     expect(sumEstimates({ FE: '3', BE: '5', QA: '2' }, 'fibonacci')).toBe(10);
+  });
+});
+
+describe('roundAwards', () => {
+  const v = (member_id: string, value: string): Vote => ({ id: member_id, round_id: 'r', member_id, track: 'FE', value });
+  it('hands out lowest, highest, bullseye and coffee', () => {
+    const st = trackStats('FE', [v('a', '2'), v('b', '3'), v('c', '3'), v('d', '8'), v('e', '☕')], 'fibonacci');
+    const got = Object.fromEntries(roundAwards([st]).map((a) => [a.title, a.memberIds]));
+    expect(got).toEqual({ 'Optimistic octopus': ['a'], 'Cautious crab': ['d'], Bullseye: ['b', 'c'], 'Needs a break': ['e'] });
+  });
+  it('celebrates consensus and skips tiny rounds', () => {
+    expect(roundAwards([trackStats('FE', [v('a', '5'), v('b', '5'), v('c', '5')], 'fibonacci')]).map((a) => a.title)).toEqual(['Hive mind']);
+    expect(roundAwards([trackStats('FE', [v('a', '1'), v('b', '8')], 'fibonacci')])).toEqual([]);
   });
 });

@@ -88,9 +88,15 @@ export function deriveKind(title: string): { kind: TicketKind; qaNeeded: boolean
 export function parseTicketLine(line: string): ParsedTicket | null {
   const raw = line.trim().replace(/^[-*•]\s+/, '');
   if (!raw) return null;
-  const urlMatch = raw.match(/https?:\/\/\S+/);
-  const url = urlMatch ? urlMatch[0] : null;
-  let title = (url ? raw.replace(url, '') : raw).replace(/\s{2,}/g, ' ').trim();
+  // Markdown style: [Story title](https://…), tags like [FE] allowed inside the text
+  const md = raw.match(/\[((?:[^[\]]|\[[^\]]*\])+)\]\((https?:\/\/[^)\s]+)\)/);
+  const urlMatch = md ? null : raw.match(/https?:\/\/\S+/);
+  const url = md ? md[2] : urlMatch ? urlMatch[0].replace(/[),.;]+$/, '') : null;
+  let title = (md ? raw.replace(md[0], md[1]) : urlMatch ? raw.replace(urlMatch[0], '') : raw)
+    .replace(/\s+[-–—|:]\s*$/, '')
+    .replace(/^\s*[-–—|:]\s+/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
   if (!title && url) title = url.split('/').filter(Boolean).pop() ?? url;
   const { kind, qaNeeded } = deriveKind(title);
   return { title: title.slice(0, 300), url, kind, qaNeeded };
@@ -166,6 +172,43 @@ export function trackStats(track: Track, votes: Vote[], deck: DeckId): TrackStat
     low: spread ? mine.filter((v) => cardNumber(v.value) === min) : [],
     high: spread ? mine.filter((v) => cardNumber(v.value) === max) : [],
   };
+}
+
+export interface Award {
+  emoji: string;
+  title: string;
+  memberIds: string[];
+  why: string;
+}
+
+/**
+ * Light-hearted titles handed out at the reveal. Only for rounds with at least
+ * three votes, and only when they say something (no lowest/highest if everyone agrees).
+ */
+export function roundAwards(stats: TrackStats[]): Award[] {
+  const awards: Award[] = [];
+  const ids = (vs: Vote[]) => [...new Set(vs.map((v) => v.member_id))];
+  for (const s of stats) {
+    if (s.votes.length < 3) continue;
+    const label = TRACK_LABEL[s.track].toLowerCase();
+    if (s.consensus) {
+      awards.push({ emoji: '🧠', title: 'Hive mind', memberIds: ids(s.votes), why: `everyone said ${s.votes[0].value} for ${label}` });
+      continue;
+    }
+    if (s.low.length && s.high.length) {
+      awards.push({ emoji: '🚀', title: 'Optimistic octopus', memberIds: ids(s.low), why: `lowest ${label} card (${s.low[0].value})` });
+      awards.push({ emoji: '🐢', title: 'Cautious crab', memberIds: ids(s.high), why: `highest ${label} card (${s.high[0].value})` });
+    }
+    if (s.median !== null) {
+      const bull = s.votes.filter((v) => cardNumber(v.value) === s.median);
+      if (bull.length && bull.length < s.votes.length) awards.push({ emoji: '🎯', title: 'Bullseye', memberIds: ids(bull), why: `hit the ${label} median` });
+    }
+    const coffee = s.votes.filter((v) => v.value === '☕');
+    if (coffee.length) awards.push({ emoji: '☕', title: 'Needs a break', memberIds: ids(coffee), why: 'played the coffee card' });
+    const unsure = s.votes.filter((v) => v.value === '?');
+    if (unsure.length) awards.push({ emoji: '🌫️', title: 'Lost in the fog', memberIds: ids(unsure), why: `not sure about ${label}` });
+  }
+  return awards;
 }
 
 /** Nearest card to the average; ties go to the larger card (estimates round up). */

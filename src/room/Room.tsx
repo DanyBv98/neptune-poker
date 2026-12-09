@@ -191,7 +191,7 @@ export function Room() {
 
           <section className="stage" aria-label="Voting table">
             {currentTicket ? (
-              <TicketHeader ticket={currentTicket} roundNo={currentRound?.round_no} />
+              <TicketHeader ticket={currentTicket} roundNo={currentRound?.round_no} api={api} />
             ) : (
               <div className="ticket-header empty-head">
                 <h2>{isFacilitator ? (api.tickets.length ? 'Pick a ticket from the list to start' : 'Add tickets to get going') : 'Waiting for the next ticket'}</h2>
