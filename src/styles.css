@@ -272,7 +272,7 @@ textarea {
   border-color: var(--triton);
 }
 .me-name {
-  max-width: 12ch;
+  max-width: 20ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1376,7 +1376,7 @@ button.kind-chip {
   display: grid;
   justify-items: center;
   gap: 0.2rem;
-  width: 120px;
+  width: 132px;
   z-index: 2;
 }
 .seat.away {
@@ -1402,12 +1402,23 @@ button.kind-chip {
   border-color: var(--triton);
 }
 .seat-name {
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 600;
+  line-height: 1.2;
   max-width: 100%;
+  text-align: center;
+  /* Long names wrap onto a second line before being cut. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+.seat-name-long {
+  font-size: 0.72rem;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 .seat-away {
   font-size: 0.72rem;
