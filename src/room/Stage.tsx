@@ -145,7 +145,9 @@ function Seat({
       <button className="seat-avatar" data-seat={m.id} onClick={onToggleMenu} aria-label={isMe ? 'Your seat: send a reaction' : `Fun with ${m.display_name}`} aria-expanded={menuOpen}>
         {m.avatar}
       </button>
-      <span className="seat-name">{isMe ? 'You' : m.display_name}</span>
+      <span className={`seat-name ${!isMe && m.display_name.length > 22 ? 'seat-name-long' : ''}`} title={m.display_name}>
+        {isMe ? 'You' : m.display_name}
+      </span>
       {tracks.length > 0 && (
         <span className="seat-cards">
           {tracks.map((t) => {

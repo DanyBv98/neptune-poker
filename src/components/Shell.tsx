@@ -29,7 +29,7 @@ export function Shell({ children, crumbs, wide }: { children: ReactNode; crumbs?
           {team && (
             <button className="me-btn" onClick={() => setProfile(true)} aria-label="Your profile">
               <Avatar emoji={team.me.avatar} size="sm" />
-              <span className="me-name">{team.me.display_name}</span>
+              <span className="me-name" title={team.me.display_name}>{team.me.display_name}</span>
             </button>
           )}
         </div>
